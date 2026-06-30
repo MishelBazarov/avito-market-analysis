@@ -1,0 +1,39 @@
+# Central configuration for the Avito EDA pipeline.
+# Keeping thresholds and analysis parameters here (instead of hard-coded in
+# notebooks) lets the same code run with different settings and documents every
+# magic number in one auditable place.
+
+data:
+  raw_csv: data/train.csv
+  processed_dir: data/processed
+  # Number of rows to load. null = full dataset (1,503,424 rows).
+  nrows: null
+
+cleaning:
+  # Price is in RUB. Listings outside this hard range are treated as invalid
+  # (data-entry errors), not as legitimate outliers.
+  price_min: 1.0          # drop non-positive prices (4,646 zeros in raw data)
+  price_hard_max: 1000000000.0   # 1 bn RUB ceiling; raw max is ~79.5 bn (garbage)
+                                 # NB: plain float, not 1.0e9 — PyYAML parses
+                                 # unsigned-exponent scientific notation as str.
+  # Per-category robust outlier flagging on log-price.
+  iqr_k: 1.5              # Tukey fence multiplier
+  # Winsorizing ceiling for analysis views (does not delete rows, only caps).
+  winsor_upper_q: 0.99
+
+analysis:
+  top_n_categories: 15
+  top_n_regions: 15
+  # Sub-sample size for expensive pairwise statistical tests (full N makes
+  # every difference "significant"; we report effect sizes alongside p-values).
+  stat_test_sample: 50000
+  bh_alpha: 0.05          # Benjamini-Hochberg FDR level
+  random_seed: 42
+
+plotting:
+  palette: "viridis"
+  context: "notebook"
+  style: "whitegrid"
+  fig_width: 11
+  fig_height: 6
+  dpi: 120

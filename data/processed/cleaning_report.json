@@ -1,0 +1,12 @@
+{
+  "rows_total": 1503424,
+  "price_missing": 85362,
+  "price_non_positive": 4646,
+  "price_over_hard_max": 5,
+  "price_valid": 1413411,
+  "price_valid_pct": 94.01,
+  "category_outliers": 49897,
+  "category_outliers_pct_of_valid": 3.53,
+  "rows_for_price_analysis": 1363514,
+  "rows_for_price_analysis_pct": 90.69
+}

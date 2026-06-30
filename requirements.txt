@@ -1,0 +1,28 @@
+# Authoritative dependency spec is pyproject.toml; this file mirrors it for
+# `pip install -r requirements.txt` convenience.
+#
+# Core data stack
+pandas==3.0.3
+numpy==2.4.6          # pinned by numba/shap (<2.5)
+scipy==1.18.0
+pyarrow==24.0.0
+
+# Statistics & modelling
+scikit-learn==1.9.0
+statsmodels==0.14.6
+optuna==4.9.0         # hyperparameter search
+shap==0.52.0          # model interpretation (pulls numba, llvmlite)
+
+# Visualisation
+matplotlib==3.11.0
+seaborn==0.13.2
+plotly==6.8.0
+
+# Config & notebooks
+PyYAML==6.0.3
+ipykernel==7.2.0
+nbformat==5.10.4
+jupyter==1.1.1
+
+# Tests
+pytest==8.3.4

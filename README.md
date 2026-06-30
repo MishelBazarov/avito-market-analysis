@@ -1,95 +1,154 @@
-Avito Marketplace Price Analysis
+# Avito: анализ рынка объявлений и прогноз вероятности сделки
 
-Project Overview
+Полный цикл Data Science на 1.5 млн объявлений Avito (датасет [Avito Demand Prediction](https://www.kaggle.com/c/avito-demand-prediction)): от аудита качества данных и проверки гипотез до двухэтапной ML-модели с интерпретацией через SHAP и оценкой бизнес-эффекта.
 
-This project presents an exploratory data analysis (EDA) of the Avito marketplace dataset with a focus on pricing patterns across product categories and regions.
+Проект показывает не обучение модели ради метрики, а рабочий процесс: какие выводы выдерживают проверку, где наивный анализ ошибается, и как перевести модель в продуктовое решение.
 
-The goal of the analysis is to understand how prices are distributed, identify key factors influencing pricing, and derive business-relevant insights using robust statistical methods.
+## Задача
 
+Спрогнозировать `deal_probability`, вероятность того, что объявление приведёт к сделке. Значение лежит в диапазоне [0, 1] и сильно смещено к нулю: 65% объявлений не конвертируются. Метрика качества RMSE по `deal_probability`.
 
-Key Objectives
-	•	Analyze price distribution and detect outliers
-	•	Compare pricing across product categories
-	•	Explore regional price differences
-	•	Examine Category × Region interactions
-	•	Produce clear business conclusions and recommendations
+## Данные
 
+| Параметр | Значение |
+|---|---|
+| Объявлений | 1 503 424 |
+| Колонок | 18 (категории, цена, текст, изображение, тип продавца, дата) |
+| Период | 14 дней реального объёма (15-28 марта 2017) |
+| Таргет | `deal_probability`, zero-inflated, 65% нулей |
+| Размер в памяти | ~0.8 ГБ после оптимизации типов |
 
-Dataset
-	•	Source: Avito marketplace dataset (Kaggle)
-	•	Size: approximately 200,000 listings
-	•	Key features:
-	•	price
-	•	category_name
-	•	region
-	•	listing metadata
+Сырой файл `data/train.csv` (~900 МБ) в репозиторий не входит, его нужно скачать с Kaggle и положить в `data/`.
 
+## Ключевые результаты
 
-Analysis Workflow
+| Этап | Результат |
+|---|---|
+| Очистка цены | 94.0% валидных значений, 90.7% для ценового анализа |
+| H1: цена зависит от категории | принята, ε² = 0.55 (large) |
+| H2: цена зависит от региона | значима, но ε² = 0.017 (эффект ничтожен) |
+| Модель, RMSE | 0.226 с текстом (CV ± 0.001) против 0.260 у baseline, минус 13% |
+| Вклад текста | TF-IDF + SVD: RMSE 0.227 → 0.226, ROC-AUC +0.001 |
+| Классификатор сделки | ROC-AUC 0.81, PR-AUC 0.71 |
+| Бизнес-эффект | топ-20% по скору ловят 43% сделок, lift 2.15x |
 
-1. Data Loading and Cleaning
-	•	Removed listings with missing or zero prices
-	•	Filtered extreme price outliers
-	•	Ensured data consistency for analysis
+<p align="center">
+  <img src="reports/figures/05_model_comparison.png" width="48%" alt="Сравнение моделей по RMSE">
+  <img src="reports/figures/06_gains.png" width="48%" alt="Кумулятивный охват сделок">
+</p>
 
-2. Price Distribution Analysis
-	•	Identified a highly right-skewed price distribution
-	•	Demonstrated why median price is more reliable than mean
-	•	Visualized raw and log-scaled price distributions
+## Главные выводы
 
-3. Category Analysis
-	•	Compared median prices across product categories
-	•	Identified high-price and low-price segments
-	•	Highlighted structurally different market segments
+1. **Цену определяет категория, а не регион.** Размер эффекта категории (ε² = 0.55) в 32 раза больше регионального (ε² = 0.017). Распространённый вывод про «региональные различия цен» оказывается артефактом состава категорий, что подтверждает и Cramér's V между регионом и категорией (0.07).
 
-4. Region Analysis
-	•	Analyzed regional median prices
-	•	Identified the most expensive and most affordable regions
-	•	Discussed the influence of category composition on regional pricing
+2. **Таргет двухэтапный.** Из-за 65% нулей задача естественно раскладывается на классификацию «будет ли сделка» и регрессию её величины.
 
-5. Category × Region Analysis
-	•	Built pivot tables with median prices
-	•	Visualized interactions using heatmaps
-	•	Revealed localized pricing patterns within the same categories
+3. **Два парадокса Симпсона.** Агрегированная корреляция наличия фото с конверсией отрицательна (-0.14), но внутри категорий фото помогает: объявления без фото сконцентрированы в высококонверсионных услугах. Аналогично цена в агрегате коррелирует с конверсией положительно (+0.21), но внутри дорогих категорий отрицательно.
 
+<p align="center">
+  <img src="reports/figures/03_image_simpson.png" width="70%" alt="Парадокс Симпсона: фото помогает внутри категорий">
+</p>
 
-Key Insights
-	•	The Avito marketplace is not a single homogeneous market but a set of distinct sub-markets.
-	•	Price distribution is highly skewed, making median a robust analytical metric.
-	•	Pricing depends strongly on both product category and region.
-	•	Regional price differences are partially driven by category mix.
-	•	Aggregated analysis can hide important local effects, which are revealed through segmented analysis.
+4. **Двухэтапная модель не выигрывает по RMSE у одиночного бустинга**, но даёт интерпретируемую декомпозицию и калиброванную вероятность сделки. Понимание, когда сложная схема не окупается, тоже результат.
 
+Важность признаков по SHAP (этап 1): тип и детализация товара решают, поведение продавца и цена корректируют.
 
-Business Conclusions
-	•	Robust statistics and segmentation are essential for marketplace analysis.
-	•	Category-specific and region-specific strategies are required for pricing decisions.
-	•	Local market conditions significantly influence listing prices.
+<p align="center">
+  <img src="reports/figures/06_shap_beeswarm.png" width="70%" alt="SHAP beeswarm для классификатора сделки">
+</p>
 
+## Структура репозитория
 
-Recommendations and Next Steps
-	•	Perform deeper category-specific regional analysis
-	•	Incorporate demand-related metrics such as views and contacts
-	•	Apply price normalization techniques
-	•	Build baseline predictive models
-	•	Extend analysis with temporal data if available
+```
+avito-demand-prediction/
+├── configs/eda.yaml          # пороги очистки, параметры анализа (вынесены из кода)
+├── data/
+│   ├── train.csv             # сырые данные (не в репозитории)
+│   └── processed/            # генерируемые parquet-артефакты + models/
+├── notebooks/                # 01_data_quality ... 06_evaluation
+├── src/
+│   ├── config.py             # пути, схема, типы, списки фич
+│   ├── load_data.py          # типизированная загрузка
+│   ├── preprocess.py         # очистка, IQR-выбросы по категориям
+│   ├── features.py           # feature engineering без утечки
+│   ├── encoding.py           # target encoding с защитой от утечки (OOF)
+│   ├── text_features.py      # текстовые признаки (TF-IDF + SVD)
+│   ├── stats.py              # тесты с размерами эффекта
+│   ├── plots.py              # единая тема и хелперы графиков
+│   ├── model.py              # TwoStageModel, кросс-валидация, Optuna
+│   ├── build_dataset.py      # сборка модельного датасета
+│   └── predict.py            # CLI-инференс на новых данных
+├── tests/                    # pytest на preprocess, features, encoding
+├── .github/workflows/ci.yml  # CI: ruff + pytest на каждый push
+├── pyproject.toml            # зависимости, ruff, pytest
+├── .pre-commit-config.yaml   # хуки ruff
+└── requirements.txt
+```
 
+## Пайплайн
 
-Tools and Technologies
-	•	Python
-	•	Pandas, NumPy
-	•	Matplotlib, Seaborn
-	•	Jupyter Notebook
+```mermaid
+flowchart LR
+    A[train.csv<br/>1.5M строк] --> B[load_data<br/>типизация]
+    B --> C[preprocess<br/>очистка, IQR]
+    C --> D[features<br/>фичи без утечки]
+    D --> T[text_features<br/>TF-IDF + SVD]
+    T --> E[build_dataset<br/>model_dataset]
+    E --> F[EDA<br/>nb 01-04]
+    E --> G[target encoding<br/>OOF внутри модели]
+    G --> H[TwoStageModel<br/>nb05]
+    H --> I[оценка<br/>SHAP, калибровка nb06]
+    H --> J[predict.py<br/>инференс]
+```
 
+## Воспроизведение
 
-Project Structure
-├── notebooks/
-│   └── avito_price_analysis.ipynb
-├── README.md
+```bash
+# окружение (pyproject это источник правды; requirements.txt для совместимости)
+python -m venv venv
+source venv/bin/activate
+pip install -e ".[notebooks,dev]"
 
+# положить data/train.csv (Kaggle: Avito Demand Prediction)
+python -m src.build_dataset      # listings_features + text_pipeline + model_dataset
 
-Author
+# качество кода и тесты
+ruff check src/ tests/
+pytest tests/
 
-Aspiring Data Analyst / Business Analyst
-Location: Saint Petersburg
-Background: Programming Engineering (GUAP)
+# ноутбуки (по порядку 01..06)
+jupyter lab
+```
+
+Ноутбуки 01-04 опираются на `listings_features.parquet`, ноутбук 05 обучает и сохраняет модель, ноутбук 06 её загружает.
+
+### Инференс на новых данных
+
+После обучения (nb05 сохраняет `models/two_stage_model.joblib`) модель применяется без ноутбуков:
+
+```bash
+python -m src.predict --input new_listings.csv --output predictions.csv
+```
+
+Вход это CSV в сыром формате Avito, выход это `item_id` и предсказанный `deal_probability`.
+
+## Ноутбуки
+
+| Ноутбук | Содержание |
+|---|---|
+| 01 · data_quality | объём, схема, пропуски, целостность иерархии, качество таргета и цены |
+| 02 · price_analysis | log/Box-Cox, выбросы по категориям, гипотезы H1-H3 с размерами эффекта |
+| 03 · conversion_drivers | драйверы конверсии, два парадокса Симпсона, временной срез |
+| 04 · features | target encoding с защитой от утечки, текстовые признаки, итоги EDA |
+| 05 · training | двухэтапная модель, вклад текста, кросс-валидация, тюнинг Optuna |
+| 06 · evaluation | калибровка, SHAP, permutation importance, gains chart, бизнес-эффект |
+
+## Стек
+
+Python 3.12+ (разработка на 3.14), pandas, NumPy, SciPy, scikit-learn (HistGradientBoosting), statsmodels, Optuna, SHAP, matplotlib, seaborn. Качество кода: ruff, pytest, pre-commit, CI на GitHub Actions.
+
+## Ограничения и развитие
+
+- Текст использован через TF-IDF + LSA (около 16% дисперсии), что даёт небольшой прирост. Сильнее зашли бы эмбеддинги описаний; изображения (кроме кода `image_top_1`) не использованы. Разрыв до топ-результатов соревнования (~0.215 RMSE) это примерно их вклад.
+- Следующие шаги: эмбеддинги текста и изображений, мониторинг дрейфа на проде.
+- Окно данных 14 дней не позволяет оценить сезонность, только дневную динамику.

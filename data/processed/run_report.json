@@ -1,0 +1,24 @@
+{
+  "timestamp": "2026-06-30T21:34:42",
+  "params": {
+    "clf_params": {
+      "learning_rate": 0.0218383257040904,
+      "max_iter": 438,
+      "max_leaf_nodes": 58,
+      "min_samples_leaf": 102,
+      "l2_regularization": 8.076970495419989
+    },
+    "num_features": 111,
+    "cat_features": 6,
+    "seed": 42
+  },
+  "metrics": {
+    "rmse_holdout": 0.22644035239085786,
+    "roc_auc_holdout": 0.8131088956718111,
+    "rmse_cv_mean": 0.22602610514094068,
+    "rmse_cv_std": 0.00038035321125982663,
+    "auc_cv_mean": 0.8146800409073351,
+    "rmse_without_text": 0.22714178098757992,
+    "rmse_baseline_mean": 0.2602143469053509
+  }
+}

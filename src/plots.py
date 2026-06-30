@@ -1,87 +1,101 @@
-import os
+"""Plotting theme and chart helpers: set_theme, savefig, annotated bars, money
+axes, correlation heatmap."""
+from __future__ import annotations
+
 import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import numpy as np
+import pandas as pd
 import seaborn as sns
 
-FIGURES_DIR = "reports/figures"
-os.makedirs(FIGURES_DIR, exist_ok=True)
+from src.config import CFG, FIGURES_DIR
 
-def price_distribution(df):
-    plt.figure(figsize=(10, 6))
-    df["price"].hist(bins=100)
-    plt.title("Price Distribution")
-    plt.xlabel("Price")
-    plt.ylabel("Count")
+_P = CFG.plotting
 
-    path = f"{FIGURES_DIR}/price_distribution.png"
-    plt.savefig(path, bbox_inches="tight")
-    plt.close()
-    return path
 
-def price_distribution_log(df):
-    plt.figure(figsize=(10, 6))
-    df["price"].hist(bins=100, log=True)
-    plt.title("Price Distribution (Log Scale)")
-    plt.xlabel("Price")
-    plt.ylabel("Count (log)")
+def set_theme() -> None:
+    """Apply the project-wide visual style. Call once at the top of a notebook."""
+    sns.set_theme(style=_P.style, context=_P.context, palette=_P.palette)
+    plt.rcParams.update({
+        "figure.figsize": _P.figsize,
+        "figure.dpi": 110,
+        "savefig.dpi": _P.dpi,
+        "savefig.bbox": "tight",
+        "axes.titleweight": "bold",
+        "axes.titlesize": 13,
+        "axes.labelsize": 11,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "font.size": 10,
+    })
 
-    path = f"{FIGURES_DIR}/price_distribution_log.png"
-    plt.savefig(path, bbox_inches="tight")
-    plt.close()
-    return path
 
-def top_categories_plot(df):
-    plt.figure(figsize=(10, 6))
-    (
-        df.groupby("category_name")["price"]
-        .median()
-        .sort_values(ascending=False)
-        .head(10)
-        .sort_values()
-        .plot(kind="barh")
-    )
-    plt.title("Top 10 Categories by Median Price")
-    plt.xlabel("Median Price")
+def savefig(name: str, fig: plt.Figure | None = None) -> str:
+    """Save a figure to ``reports/figures/<name>.png`` and return its path."""
+    fig = fig or plt.gcf()
+    path = FIGURES_DIR / f"{name}.png"
+    fig.savefig(path)
+    return str(path)
 
-    path = f"{FIGURES_DIR}/top_categories.png"
-    plt.savefig(path, bbox_inches="tight")
-    plt.close()
-    return path
 
-def top_regions_plot(df):
-    plt.figure(figsize=(10, 6))
-    (
-        df.groupby("region")["price"]
-        .median()
-        .sort_values(ascending=False)
-        .head(10)
-        .sort_values()
-        .plot(kind="barh")
-    )
-    plt.title("Top 10 Regions by Median Price")
-    plt.xlabel("Median Price")
+def money_axis(ax: plt.Axes, axis: str = "x") -> None:
+    """Format an axis with thousands separators (RUB amounts)."""
+    fmt = mticker.FuncFormatter(lambda v, _: f"{v:,.0f}".replace(",", " "))
+    (ax.xaxis if axis == "x" else ax.yaxis).set_major_formatter(fmt)
 
-    path = f"{FIGURES_DIR}/top_regions.png"
-    plt.savefig(path, bbox_inches="tight")
-    plt.close()
-    return path
 
-def category_region_heatmap(df):
-    pivot = (
-        df.pivot_table(
-            values="price",
-            index="category_name",
-            columns="region",
-            aggfunc="median",
+def annotate_barh(ax: plt.Axes, fmt: str = "{:,.0f}", pad: float = 0.01) -> None:
+    """Write the value at the end of each horizontal bar."""
+    span = ax.get_xlim()[1] - ax.get_xlim()[0]
+    for p in ax.patches:
+        w = p.get_width()
+        ax.text(
+            w + pad * span, p.get_y() + p.get_height() / 2,
+            fmt.format(w).replace(",", " "),
+            va="center", ha="left", fontsize=9,
         )
-        .loc[df["category_name"].value_counts().head(5).index,
-             df["region"].value_counts().head(5).index]
+
+
+def ranked_barh(
+    series: pd.Series,
+    title: str,
+    xlabel: str,
+    *,
+    top: int | None = None,
+    money: bool = True,
+    color: str | None = None,
+    ax: plt.Axes | None = None,
+) -> plt.Axes:
+    """Horizontal ranked bar chart (highest at top) with value annotations."""
+    s = series.sort_values(ascending=False)
+    if top:
+        s = s.head(top)
+    s = s.sort_values()  # so largest ends up on top after barh
+    ax = ax or plt.subplots(figsize=_P.figsize)[1]
+    colors = color or sns.color_palette(_P.palette, len(s))
+    ax.barh(s.index.astype(str), s.to_numpy(), color=colors)
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    if money:
+        money_axis(ax, "x")
+    annotate_barh(ax)
+    return ax
+
+
+def correlation_heatmap(
+    corr: pd.DataFrame,
+    title: str = "Correlation",
+    *,
+    annot: bool = True,
+    ax: plt.Axes | None = None,
+) -> plt.Axes:
+    """Lower-triangular correlation heatmap with a diverging palette."""
+    ax = ax or plt.subplots(figsize=(min(1.1 * len(corr) + 2, 14), min(1.0 * len(corr) + 1, 12)))[1]
+    mask = np.triu(np.ones_like(corr, dtype=bool), k=1)
+    sns.heatmap(
+        corr, mask=mask, annot=annot, fmt=".2f", cmap="RdBu_r",
+        center=0, vmin=-1, vmax=1, square=True, linewidths=0.5,
+        cbar_kws={"shrink": 0.7}, ax=ax,
     )
-
-    plt.figure(figsize=(12, 6))
-    sns.heatmap(pivot, cmap="coolwarm")
-    plt.title("Category × Region Median Price Heatmap")
-
-    path = f"{FIGURES_DIR}/category_region_heatmap.png"
-    plt.savefig(path, bbox_inches="tight")
-    plt.close()
-    return path
+    ax.set_title(title)
+    return ax
